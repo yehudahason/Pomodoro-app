@@ -1,18 +1,22 @@
-import { useEffect } from "react";
+import { ThemeContext } from "../ThemeProvider";
+import { useContext, useEffect } from "react";
 import { run } from "../utils/script";
-const Home = () => {
+import Timer from "../components/Timer";
+import SettingsModal from "../components/SettingModal";
+
+const showSetting = false;
+const Home = ({}) => {
+  const context = useContext(ThemeContext);
+  const color = context?.color || "Cyan";
+  const setColor = context?.setColor || (() => {});
   useEffect(() => {
-    run();
+    run(0.3);
   }, []);
   return (
-    <div className="timer-container">
-      <svg className="timer-svg" viewBox="0 0 200 200">
-        <circle className="bg" cx="100" cy="100" r="75" />
-        <circle className="progress" cx="100" cy="100" r="75" />
-        <circle className="progress" cx="100" cy="100" r="90" />
-      </svg>
-      <div className="text">17:59</div>
-    </div>
+    <>
+      {showSetting ? <SettingsModal /> : null}
+      <Timer color={color} />
+    </>
   );
 };
 
