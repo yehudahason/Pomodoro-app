@@ -1,14 +1,9 @@
 import { Outlet } from "react-router-dom";
-import { start, setStart, stop } from "./utils/script";
-import {
-  useState,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useEffect,
-} from "react";
+import { setStart, stop } from "./utils/script";
+import { useContext, useLayoutEffect, useEffect } from "react";
 import type { Mode } from "./types/types";
 import { ThemeContext } from "./ThemeProvider";
+import Footer from "./components/Footer";
 
 // Define the modes for better type safety
 const baseUrl = import.meta.env.BASE_URL;
@@ -27,9 +22,6 @@ const Layout = () => {
     long: 15,
   };
 
-  useMemo(() => {
-    console.log(breakTimes);
-  }, [breakTimes]);
   const handleModeChange = (mode: Mode) => {
     // 1. Update the UI state
     setMode(mode);
@@ -47,7 +39,7 @@ const Layout = () => {
     setStart(breakTimes.pomodoro);
   }, []);
   return (
-    <div className="app-wrapper">
+    <div className={`app-wrapper ${showSetting ? "show" : ""}`}>
       <header>
         <h1>Pomodoro</h1>
         <nav>
@@ -101,7 +93,7 @@ const Layout = () => {
             onClick={() => setShowSetting(!showSetting)}
           />
         </div>
-        <p>© 2026 My SPA</p>
+        <Footer />
       </footer>
     </div>
   );
