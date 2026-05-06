@@ -1,36 +1,137 @@
+import { useContext, useEffect, useState } from "react";
+import { ThemeContext } from "../ThemeProvider";
+import type { Color, Font, BreakTimes, Mode } from "../types/types";
+import { setStart, stop } from "../utils/script";
+const baseUrl = import.meta.env.BASE_URL;
+
 const SettingsModal = () => {
+  const context = useContext(ThemeContext);
+  let [tbreak, tsetBreak] = useState<BreakTimes>({
+    pomodoro: context?.breakTimes?.pomodoro || 25,
+    short: context?.breakTimes?.short || 5,
+    long: context?.breakTimes?.long || 15,
+  });
+  const show = context?.showSetting || false;
+  const setMode = context?.setMode || (() => {});
+  console.log(show);
+  const setShowSetting = context?.setShowSetting || (() => {});
+  const [tfont, tsetFont] = useState<Font>(context?.font || "font-m");
+  const [tcolor, tsetColor] = useState<Color>(context?.color || "Cyan");
+
+  const setColor = context?.setColor || (() => {});
+  const setFont = context?.setFont || (() => {});
+  const setBreakTimes = context?.setBreakTimes || (() => {});
+
+  // Re-run if color changes
+  function stepUp(which: Mode) {
+    tsetBreak({
+      ...tbreak,
+      [which]: tbreak[which] + 1,
+    });
+  }
+  function stepDown(which: Mode) {
+    tsetBreak({ ...tbreak, [which]: tbreak[which] - 1 });
+  }
+
+  useEffect(() => {
+    console.log(tcolor);
+  }, [tcolor]);
+
   return (
-    <div className="settings-modal">
+    <div className={`settings-modal ${show ? "show" : ""}`}>
       <header>
         <h2>Settings</h2>
         <button aria-label="Close">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">
-            <path
-              fill="#1E213F"
-              fillRule="evenodd"
-              d="M11.95.636l1.414 1.414L8.414 7l4.95 4.95-1.414 1.414L7 8.414l-4.95 4.95L.636 11.95 5.586 7 .636 2.05 2.05.636 7 5.586l4.95-4.95z"
-              opacity=".5"
-            />
-          </svg>
+          <img
+            src={`${baseUrl}/assets/icon-close.svg`}
+            alt="close"
+            onClick={() => setShowSetting(false)}
+          />
         </button>
       </header>
 
       <div className="settings-content">
         {/* Time Settings */}
-        <section>
+        <section className="section1">
           <h3>Time (Minutes)</h3>
           <div className="time-inputs">
             <div className="input-group">
               <label>pomodoro</label>
-              <input type="number" defaultValue={25} min={1} />
+              <input
+                type="number"
+                value={tbreak.pomodoro}
+                min={1}
+                onChange={(e) => {
+                  tsetBreak({ ...tbreak, pomodoro: +e.target.value });
+                }}
+              />
+              <div className="arrow-container">
+                <button
+                  className="arrow up"
+                  onClick={(_) => stepUp("pomodoro")}
+                >
+                  <img src={`${baseUrl}/assets/icon-arrow-up.svg`} alt="up" />
+                </button>
+                <button
+                  className="arrow down"
+                  onClick={(_) => stepDown("pomodoro")}
+                >
+                  <img
+                    src={`${baseUrl}/assets/icon-arrow-down.svg`}
+                    alt="down"
+                  />
+                </button>
+              </div>
             </div>
             <div className="input-group">
               <label>short break</label>
-              <input type="number" defaultValue={5} min={1} />
+              <input
+                type="number"
+                value={tbreak.short}
+                min={1}
+                onChange={(e) => {
+                  tsetBreak({ ...tbreak, short: +e.target.value });
+                }}
+              />
+              <div className="arrow-container">
+                <button className="arrow up" onClick={(_) => stepUp("short")}>
+                  <img src={`${baseUrl}/assets/icon-arrow-up.svg`} alt="up" />
+                </button>
+                <button
+                  className="arrow down"
+                  onClick={(_) => stepDown("short")}
+                >
+                  <img
+                    src={`${baseUrl}/assets/icon-arrow-down.svg`}
+                    alt="down"
+                  />
+                </button>
+              </div>
             </div>
             <div className="input-group">
               <label>long break</label>
-              <input type="number" defaultValue={15} min={1} />
+              <input
+                type="number"
+                value={tbreak.long}
+                min={1}
+                onChange={(e) => {
+                  tsetBreak({ ...tbreak, long: +e.target.value });
+                }}
+              />
+              <div className="arrow-container">
+                <button className="arrow up" onClick={(_) => stepUp("long")}>
+                  <img src={`${baseUrl}/assets/icon-arrow-up.svg`} alt="up" />
+                </button>
+                <button
+                  className="arrow down"
+                  onClick={(_) => stepDown("long")}
+                >
+                  <img
+                    src={`${baseUrl}/assets/icon-arrow-down.svg`}
+                    alt="down"
+                  />
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -38,34 +139,73 @@ const SettingsModal = () => {
         {/* Font Settings */}
         <section className="selection-row">
           <h3>Font</h3>
-          <div className="radio-group">
-            <button className="active">Aa</button>
-            <button>Aa</button>
-            <button>Aa</button>
+          <div className="font-group">
+            <button
+              type="button"
+              className={`font-p ${tfont === "font-p" ? "active" : ""}`}
+              onClick={(_) => tsetFont("font-p")}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={`font-s ${tfont === "font-s" ? "active" : ""}`}
+              onClick={(_) => tsetFont("font-s")}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              className={`font-m ${tfont === "font-m" ? "active" : ""}`}
+              onClick={(_) => tsetFont("font-m")}
+            >
+              Aa
+            </button>
           </div>
         </section>
 
         {/* Color Settings */}
         <section className="selection-row">
           <h3>Color</h3>
-          <div className="radio-group">
-            <button className="color-red active">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="11">
-                <path
-                  fill="none"
-                  stroke="#1E213F"
-                  strokeWidth="2"
-                  d="M1 5.5l4.5 4.5L14 1"
-                />
-              </svg>
-            </button>
-            <button className="color-cyan"></button>
-            <button className="color-purple"></button>
+          <div className="color-group">
+            <img
+              src={`${baseUrl}/assets/check.svg`}
+              alt="checkmark"
+              className={tcolor}
+            />
+
+            <button
+              className="cyan"
+              onClick={(_) => tsetColor("Cyan")}
+            ></button>
+            <button
+              type="button"
+              className="red"
+              onClick={(_) => tsetColor("Red")}
+            ></button>
+            <button
+              type="button"
+              className="purple"
+              onClick={(_) => tsetColor("Purple")}
+            ></button>
           </div>
         </section>
       </div>
 
-      <button className="btn-apply">Apply</button>
+      <button
+        className="btn-apply"
+        onClick={() => {
+          setColor(tcolor);
+          setFont(tfont);
+          setBreakTimes(tbreak);
+          setMode("pomodoro");
+          stop();
+          setStart(tbreak.pomodoro);
+          setShowSetting(false);
+        }}
+      >
+        Apply
+      </button>
     </div>
   );
 };

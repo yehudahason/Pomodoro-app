@@ -1,3 +1,5 @@
+// 1. Store the controller outside the function scope
+let currentTimerController: AbortController | null = null;
 /**
  * Sets the timer progress based on percentage (0 to 100)
  * @param {number} percent - The progress percentage
@@ -16,11 +18,16 @@ function setProgress(percent: number) {
   if (!circle) return;
   circle.style.strokeDashoffset = String(offset);
 }
+let updateUI = (totalSecs: number) => {
+  let timeEl: HTMLElement | null = document.querySelector("#time-display h1");
+  if (!timeEl) return;
+  const m = Math.floor(totalSecs / 60);
+  const s = totalSecs % 60;
+  timeEl.innerText = `${m}:${s.toString().padStart(2, "0")}`;
+};
 
-// 1. Store the controller outside the function scope
-let currentTimerController: AbortController | null = null;
-
-export function run(minutes: number) {
+export function start(minutes: number) {
+  console.log(minutes);
   // 2. If a previous run exists, cancel it immediately
   if (currentTimerController) {
     currentTimerController.abort();
@@ -31,17 +38,9 @@ export function run(minutes: number) {
   currentTimerController = new AbortController();
   const { signal } = currentTimerController;
 
-  const timeEl: HTMLElement | null = document.querySelector("#time-display h1");
   let totalSeconds = minutes * 60;
   const decrementAmount = 100 / totalSeconds;
   let currentPercent = 100;
-
-  const updateUI = (totalSecs: number) => {
-    if (!timeEl) return;
-    const m = Math.floor(totalSecs / 60);
-    const s = totalSecs % 60;
-    timeEl.innerText = `${m}:${s.toString().padStart(2, "0")}`;
-  };
 
   updateUI(totalSeconds);
 
@@ -71,4 +70,13 @@ export function run(minutes: number) {
   signal.addEventListener("abort", () => clearInterval(interval), {
     once: true,
   });
+}
+
+export function setStart(minutes: number) {
+  updateUI(minutes * 60);
+  setProgress(100);
+}
+
+export function stop() {
+  currentTimerController?.abort();
 }
