@@ -1,9 +1,13 @@
-import { useState, useContext, useMemo } from "react";
+import { useState, useContext, useEffect } from "react";
 import { ThemeContext } from "../ThemeProvider";
-import { start, stop } from "../utils/script";
+import { pause, start, stop } from "../utils/script";
+import type { KeyboardEvent } from "react";
+let restartVar = false;
 
+export function handleRestart() {
+  restartVar = true;
+}
 export default function Timer() {
-  const [runing, setRuning] = useState<boolean>(false);
   const context = useContext(ThemeContext);
   const color = context?.color || "Cyan";
   const breakTimes = context?.breakTimes || {
@@ -12,18 +16,44 @@ export default function Timer() {
     long: 15,
   };
   const mode = context?.mode || "pomodoro";
+  const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [needsRestart, setNeedsRestart] = useState<boolean>(false);
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Enter") {
+      handleChange();
+    }
+  };
+  // 1. Monitor the external variable
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (restartVar) {
+        setNeedsRestart(true);
+        restartVar = false;
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 2. Reset timer when mode/settings change
+  useEffect(() => {
+    setIsRunning(false);
+    stop(); // Assuming you want to stop the old timer
+  }, [breakTimes, mode]);
+
   function handleChange() {
-    if (runing) {
-      stop();
-      setRuning(false);
+    if (isRunning) {
+      if (needsRestart) {
+        start(breakTimes[mode]);
+        setNeedsRestart(false);
+      } else {
+        pause();
+        setIsRunning(false);
+      }
     } else {
       start(breakTimes[mode]);
-      setRuning(true);
+      setIsRunning(true);
     }
   }
-  useMemo(() => {
-    setRuning(false);
-  }, [breakTimes, mode]);
   return (
     <div className="timer-container">
       <svg className="timer-svg" viewBox="0 0 200 200">
@@ -38,11 +68,12 @@ export default function Timer() {
       <div id="time-display">
         <h1></h1>
         <p
-          onClick={(_) => {
-            handleChange();
-          }}
+          onKeyDown={handleKeyDown}
+          tabIndex={0}
+          onClick={handleChange}
+          className={color.toLowerCase()}
         >
-          {runing ? "Stop" : "Start"}
+          {isRunning ? (needsRestart ? "Restart" : "Pause") : "Start"}
         </p>
       </div>
     </div>

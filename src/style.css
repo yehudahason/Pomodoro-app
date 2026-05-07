@@ -166,9 +166,12 @@ ul {
   font-size: var(--fs-p3-d);
   line-height: var(--lh-p3-d);
   letter-spacing: var(--ls-p3-d);
-  color: var(--color-blue-100);
+  color: var(--color-grey-400);
   font-weight: bold;
   background: transparent;
+}
+.btn:hover {
+  color: var(--color-blue-100);
 }
 .btn.cyan.active {
   background-color: var(--color-cyan-300);
@@ -186,7 +189,7 @@ ul {
   position: relative;
   width: 410px;
   height: 410px;
-  border-radius: 50%; /* This will now work! */
+  border-radius: 50%;
 
   /* 1. Create a transparent border to make space for the gradient */
   border: 20px solid transparent;
@@ -228,11 +231,11 @@ circle {
   stroke: var(--color-blue-950); /* Dark background ring color */
 }
 .progress {
-  stroke: #ff7e71; /* The coral color from your image */
+  stroke: var(--color-red-400); /* The coral color from your image */
   stroke-linecap: round;
 
   /* This is the magic: 
-     Circumference = 2 * π * r (2 * 3.14 * 45 ≈ 283) */
+     Circumference = 2 * π * r (2 * 3.14 * 89 ≈ 560) */
   stroke-dasharray: 559.203;
   stroke-dashoffset: 559.203; /* Change this value to decrease/increase the gap */
 }
@@ -271,16 +274,26 @@ circle {
   font-size: 1.6rem;
   line-height: var(--lh-p2-d);
   letter-spacing: var(--ls-p2-d);
-  color: var(--color-grey-400);
+  color: var(--color-blue-100);
   text-transform: uppercase;
   font-weight: bold;
   text-align: center;
   cursor: pointer;
+  transition: color 0.2s ease;
+}
+#time-display p.cyan:hover {
+  color: var(--color-cyan-300);
+}
+#time-display p.red:hover {
+  color: var(--color-red-400);
+}
+#time-display p.purple:hover {
+  color: var(--color-purple-400);
 }
 .settings-modal {
   display: flex;
   visibility: hidden;
-  background-color: white;
+  background-color: var(--color-white);
   border-radius: 1rem;
   padding: 1rem 0;
   position: absolute;
@@ -360,6 +373,9 @@ circle {
   min-height: auto;
 }
 
+.setting-btn img:hover {
+  cursor: pointer;
+}
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -389,7 +405,7 @@ input[type="number"] {
 }
 .arrow-container img {
   height: 0.4rem;
-  width: 0.8rem;
+  width: 1rem;
 }
 
 .time-inputs {
@@ -457,10 +473,11 @@ input[type="number"] {
   background-color: var(--color-grey-100);
   color: var(--color-grey-400);
   cursor: pointer;
+  font-weight: 600;
 }
 .font-group button.active {
   background-color: var(--color-blue-900);
-  color: white;
+  color: var(--color-white);
   transform: scale(1.1);
 }
 
@@ -506,11 +523,11 @@ input[type="number"] {
   top: 0.5rem;
   right: 0.5rem;
 }
-.color-group img.Red {
+.color-group img.Cyan {
   top: 0.5rem;
   right: 3.8rem;
 }
-.color-group img.Cyan {
+.color-group img.Red {
   top: 0.5rem;
   left: 0.5rem;
 }
@@ -523,7 +540,7 @@ footer {
   justify-content: center;
   gap: 1rem;
 }
-@media (max-width: 570px) {
+@media (max-width: 36rem) {
   .timer-container {
     border: 12px solid transparent;
   }
@@ -610,7 +627,7 @@ footer {
   }
 }
 
-@media (max-width: 400px) {
+@media (max-width: 25rem) {
   #time-display h1 {
     font-size: var(--fs-p1-s);
   }
@@ -623,6 +640,6 @@ footer {
   }
   .btn {
     padding: 0.6rem 0.4rem;
-    font-size: 14px;
+    font-size: 0.8rem;
   }
 }
