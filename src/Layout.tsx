@@ -41,7 +41,7 @@ const Layout = () => {
       <header>
         <h1>Pomodoro</h1>
         <nav>
-          <ul>
+          <ul aria-label="break mode">
             <li>
               <button
                 type="button"
@@ -84,13 +84,13 @@ const Layout = () => {
       </main>
 
       <footer>
-        <div className="setting-btn">
-          <img
-            src={`${baseUrl}/assets/icon-settings.svg`}
-            alt=""
-            onClick={() => setShowSetting(!showSetting)}
-          />
-        </div>
+        <button
+          aria-label="setting"
+          className="setting-btn"
+          onClick={() => setShowSetting(!showSetting)}
+        >
+          <img src={`${baseUrl}/assets/icon-settings.svg`} alt="" />
+        </button>
         <Footer />
       </footer>
     </div>

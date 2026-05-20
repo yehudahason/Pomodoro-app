@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import { ThemeContext } from "../ThemeProvider";
 import type { Color, Font, BreakTimes, Mode } from "../types/types";
 import { setStart, stop } from "../utils/script";
@@ -22,6 +22,8 @@ const SettingsModal = () => {
 
   const [tfont, tsetFont] = useState<Font>(context?.font || "font-p");
   const [tcolor, tsetColor] = useState<Color>(context?.color || "Red");
+
+  const ref = useRef<HTMLButtonElement>(null);
   // Re-run if color changes
   function stepUp(which: Mode) {
     if (tbreak[which] >= 60) {
@@ -38,17 +40,20 @@ const SettingsModal = () => {
     }
     tsetBreak({ ...tbreak, [which]: tbreak[which] - 1 });
   }
-
+  useEffect(() => {
+    ref.current?.focus();
+  }, [show]);
   return (
     <div className={`settings-modal ${show ? "show" : ""}`}>
       <header>
         <h2>Settings</h2>
-        <button type="button" className="close" aria-label="Close">
-          <img
-            src={`${baseUrl}/assets/close.svg`}
-            alt="close"
-            onClick={() => setShowSetting(false)}
-          />
+        <button
+          type="button"
+          className="close"
+          aria-label="Close"
+          onClick={() => setShowSetting(false)}
+        >
+          <img src={`${baseUrl}/assets/close.svg`} alt="close" />
         </button>
       </header>
 
@@ -57,7 +62,7 @@ const SettingsModal = () => {
         <section className="section1">
           <h3>Time (Minutes)</h3>
           <div className="time-inputs">
-            <form className="input-group">
+            <div className="input-group">
               <label htmlFor="pomodoro">pomodoro</label>
               <input
                 id="pomodoro"
@@ -74,10 +79,10 @@ const SettingsModal = () => {
               />{" "}
               <div className="arrow-container">
                 <button
+                  ref={ref}
                   type="button"
                   className="arrow up"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepUp("pomodoro");
                   }}
                 >
@@ -86,17 +91,16 @@ const SettingsModal = () => {
                 <button
                   type="button"
                   className="arrow down"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepDown("pomodoro");
                   }}
                 >
                   <img className="svg-icon" src={ArrowDown} alt="down" />
                 </button>
               </div>
-            </form>
+            </div>
 
-            <form className="input-group">
+            <div className="input-group">
               <label htmlFor="short">short break</label>
               <input
                 id="short"
@@ -115,8 +119,7 @@ const SettingsModal = () => {
                 <button
                   type="button"
                   className="arrow up"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepUp("short");
                   }}
                 >
@@ -125,16 +128,15 @@ const SettingsModal = () => {
                 <button
                   type="button"
                   className="arrow down"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepDown("short");
                   }}
                 >
                   <img className="svg-icon" src={ArrowDown} alt="down" />
                 </button>
               </div>
-            </form>
-            <form className="input-group">
+            </div>
+            <div className="input-group">
               <label htmlFor="long">long break</label>
               <input
                 id="long"
@@ -153,8 +155,7 @@ const SettingsModal = () => {
                 <button
                   type="button"
                   className="arrow up"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepUp("long");
                   }}
                 >
@@ -163,15 +164,14 @@ const SettingsModal = () => {
                 <button
                   type="button"
                   className="arrow down"
-                  onClick={(e) => {
-                    e.preventDefault();
+                  onClick={(_) => {
                     stepDown("long");
                   }}
                 >
                   <img className="svg-icon" src={ArrowDown} alt="down" />
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </section>
 
@@ -180,6 +180,7 @@ const SettingsModal = () => {
           <h3>Font</h3>
           <div className="font-group">
             <button
+              aria-label="font primary"
               type="button"
               className={`font-p ${tfont === "font-p" ? "active" : ""}`}
               onClick={(_) => tsetFont("font-p")}
@@ -187,6 +188,7 @@ const SettingsModal = () => {
               Aa
             </button>
             <button
+              aria-label="font secondary"
               type="button"
               className={`font-s ${tfont === "font-s" ? "active" : ""}`}
               onClick={(_) => tsetFont("font-s")}
@@ -194,6 +196,7 @@ const SettingsModal = () => {
               Aa
             </button>
             <button
+              aria-label="font mono"
               type="button"
               className={`font-m ${tfont === "font-m" ? "active" : ""}`}
               onClick={(_) => tsetFont("font-m")}
@@ -209,21 +212,24 @@ const SettingsModal = () => {
           <div className="color-group">
             <img
               src={`${baseUrl}/assets/check.svg`}
-              alt="checkmark"
+              alt=""
               className={tcolor}
             />
 
             <button
+              aria-label="red"
               type="button"
               className="red"
               onClick={(_) => tsetColor("Red")}
             ></button>
             <button
+              aria-label="cyan"
               type="button"
               className="cyan"
               onClick={(_) => tsetColor("Cyan")}
             ></button>
             <button
+              aria-label="purple"
               type="button"
               className="purple"
               onClick={(_) => tsetColor("Purple")}

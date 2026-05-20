@@ -1,6 +1,6 @@
 import { useState, useContext, useEffect } from "react";
 import { ThemeContext } from "../ThemeProvider";
-import { pause, start, stop } from "../utils/script";
+import { pause, setStart, start, stop } from "../utils/script";
 import type { KeyboardEvent } from "react";
 let restartVar = false;
 
@@ -18,9 +18,17 @@ export default function Timer() {
   const mode = context?.mode || "pomodoro";
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [needsRestart, setNeedsRestart] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
   const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
       handleChange();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      stop();
+      setIsRunning(false);
+      setNeedsRestart(false);
+      setStart(breakTimes[mode]);
     }
   };
   // 1. Monitor the external variable
@@ -45,13 +53,16 @@ export default function Timer() {
       if (needsRestart) {
         start(breakTimes[mode]);
         setNeedsRestart(false);
+        setIsPaused(false); // Reset pause state on restart
       } else {
         pause();
         setIsRunning(false);
+        setIsPaused(true); // Set to paused
       }
     } else {
       start(breakTimes[mode]);
       setIsRunning(true);
+      setIsPaused(false); // It's running now
     }
   }
   return (
@@ -66,15 +77,23 @@ export default function Timer() {
         />
       </svg>
       <div id="time-display">
-        <h1></h1>
-        <p
+        <h1>00:00</h1>
+        <div
           onKeyDown={handleKeyDown}
           tabIndex={0}
           onClick={handleChange}
           className={color.toLowerCase()}
         >
-          {isRunning ? (needsRestart ? "Restart" : "Pause") : "Start"}
-        </p>
+          <p>
+            {isRunning
+              ? needsRestart
+                ? "Restart"
+                : "Pause"
+              : isPaused
+                ? "Resume"
+                : "Start"}
+          </p>
+        </div>
       </div>
     </div>
   );
