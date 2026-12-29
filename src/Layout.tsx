@@ -1,98 +1,56 @@
+import { useRef } from "react";
 import { Outlet } from "react-router-dom";
-import { setStart, stop } from "./utils/script";
-import { useContext, useLayoutEffect, useEffect } from "react";
+import { useTheme } from "./ThemeProvider";
+import { modeLabels } from "./types/types";
 import type { Mode } from "./types/types";
-import { ThemeContext } from "./ThemeProvider";
 import Footer from "./components/Footer";
+import SettingsModal from "./components/SettingModal";
+import settingsIcon from "./assets/icon-settings.svg";
 
-const baseUrl = import.meta.env.BASE_URL;
+const modes: Mode[] = ["pomodoro", "short", "long"];
 
 const Layout = () => {
-  const context = useContext(ThemeContext);
-  const color = context?.color || "Cyan";
-  const font = context?.font || "font-m";
-  const showSetting = context?.showSetting || false;
-  const setShowSetting = context?.setShowSetting || (() => {});
-  const setMode = context?.setMode || (() => {});
-  const mode = context?.mode || (() => {});
-  const breakTimes = context?.breakTimes || {
-    pomodoro: 25,
-    short: 5,
-    long: 15,
-  };
+  const { color, font, showSetting, setShowSetting, mode, selectMode } = useTheme();
+  const settingsTrigger = useRef<HTMLButtonElement>(null);
 
-  const handleModeChange = (mode: Mode) => {
-    // 1. Update the UI state
-    setMode(mode);
-    setStart(breakTimes[mode]);
-    stop();
-  };
-  useLayoutEffect(() => {
-    // Update the body background based on the context color
-    document.body.className = font.toLowerCase();
-  }, [font]);
-
-  useEffect(() => {
-    setMode("pomodoro");
-    setStart(breakTimes.pomodoro);
-  }, []);
   return (
-    <div className={`app-wrapper ${showSetting ? "show" : ""}`}>
-      <header>
-        <h1>Pomodoro</h1>
-        <nav>
-          <ul aria-label="break mode">
-            <li>
-              <button
-                type="button"
-                className={`btn ${color.toLowerCase()} ${mode === "pomodoro" ? "active" : ""}`}
-                onClick={() => {
-                  handleModeChange("pomodoro");
-                }}
-              >
-                pomodoro
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`btn ${color.toLowerCase()} ${mode === "short" ? "active" : ""}`}
-                onClick={() => {
-                  handleModeChange("short");
-                }}
-              >
-                short break
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                className={`btn ${color.toLowerCase()} ${mode === "long" ? "active" : ""}`}
-                onClick={() => {
-                  handleModeChange("long");
-                }}
-              >
-                long break
-              </button>
-            </li>
-          </ul>
-        </nav>
+    <div className={`app-wrapper ${font} theme-${color.toLowerCase()}`}>
+      <header className="app-header">
+        <h1>pomodoro</h1>
+        <div className="mode-group" role="group" aria-label="Timer mode">
+          {modes.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="btn"
+              aria-pressed={mode === item}
+              onClick={() => selectMode(item)}
+            >
+              {modeLabels[item]}
+            </button>
+          ))}
+        </div>
       </header>
 
       <main>
         <Outlet />
       </main>
 
-      <footer>
+      <footer className="app-footer">
         <button
-          aria-label="setting"
+          type="button"
+          ref={settingsTrigger}
+          aria-label="Open settings"
+          aria-haspopup="dialog"
+          aria-expanded={showSetting}
           className="setting-btn"
-          onClick={() => setShowSetting(!showSetting)}
+          onClick={() => setShowSetting(true)}
         >
-          <img src={`${baseUrl}/assets/icon-settings.svg`} alt="" />
+          <img src={settingsIcon} alt="" />
         </button>
         <Footer />
       </footer>
+      {showSetting && <SettingsModal openerRef={settingsTrigger} />}
     </div>
   );
 };

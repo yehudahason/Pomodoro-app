@@ -6,3 +6,9 @@ export type BreakTimes = {
   short: number;
   long: number;
 };
+
+export const modeLabels: Record<Mode, string> = {
+  pomodoro: "pomodoro",
+  short: "short break",
+  long: "long break",
+};

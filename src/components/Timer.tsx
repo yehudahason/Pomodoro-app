@@ -1,100 +1,53 @@
-import { useState, useContext, useEffect } from "react";
-import { ThemeContext } from "../ThemeProvider";
-import { pause, setStart, start, stop } from "../utils/script";
-import type { KeyboardEvent } from "react";
-let restartVar = false;
+import { useTheme } from "../ThemeProvider";
+import { modeLabels } from "../types/types";
+import { describeTime, formatTime } from "../utils/script";
 
-export function handleRestart() {
-  restartVar = true;
-}
+const actions = {
+  ready: "Start",
+  running: "Pause",
+  paused: "Resume",
+  complete: "Restart",
+};
+
 export default function Timer() {
-  const context = useContext(ThemeContext);
-  const color = context?.color || "Cyan";
-  const breakTimes = context?.breakTimes || {
-    pomodoro: 25,
-    short: 5,
-    long: 15,
-  };
-  const mode = context?.mode || "pomodoro";
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [needsRestart, setNeedsRestart] = useState<boolean>(false);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      handleChange();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      stop();
-      setIsRunning(false);
-      setNeedsRestart(false);
-      setStart(breakTimes[mode]);
-    }
-  };
-  // 1. Monitor the external variable
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (restartVar) {
-        setNeedsRestart(true);
-        restartVar = false;
-      }
-    }, 100);
-    return () => clearInterval(timer);
-  }, []);
+  const { timer, mode, breakTimes } = useTheme();
+  const { status, seconds, progress, toggle, reset } = timer;
+  const modeName = modeLabels[mode];
+  const announcement = {
+    ready: `${modeName} ready. ${describeTime(seconds)} remaining.`,
+    running: `${modeName} timer running.`,
+    paused: `${modeName} paused. ${describeTime(seconds)} remaining.`,
+    complete: `${modeName} timer complete. You can restart it.`,
+  }[status];
 
-  // 2. Reset timer when mode/settings change
-  useEffect(() => {
-    setIsRunning(false);
-    stop(); // Assuming you want to stop the old timer
-  }, [breakTimes, mode]);
-
-  function handleChange() {
-    if (isRunning) {
-      if (needsRestart) {
-        start(breakTimes[mode]);
-        setNeedsRestart(false);
-        setIsPaused(false); // Reset pause state on restart
-      } else {
-        pause();
-        setIsRunning(false);
-        setIsPaused(true); // Set to paused
-      }
-    } else {
-      start(breakTimes[mode]);
-      setIsRunning(true);
-      setIsPaused(false); // It's running now
-    }
-  }
   return (
-    <div className="timer-container">
-      <svg className="timer-svg" viewBox="0 0 200 200">
-        <circle className="bg" cx="100" cy="100" r="89" />
-        <circle
-          className={`progress ${color.toLowerCase()}`}
-          cx="100"
-          cy="100"
-          r="89"
-        />
+    <section className="timer-container" aria-label={`${modeName} timer`}>
+      <svg className="timer-svg" viewBox="0 0 410 410" aria-hidden="true" focusable="false">
+        <circle className="progress" cx="205" cy="205" r="164.5"
+          pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress} />
       </svg>
       <div id="time-display">
-        <h1>00:00</h1>
-        <div
-          onKeyDown={handleKeyDown}
-          tabIndex={0}
-          onClick={handleChange}
-          className={color.toLowerCase()}
-        >
-          <p>
-            {isRunning
-              ? needsRestart
-                ? "Restart"
-                : "Pause"
-              : isPaused
-                ? "Resume"
-                : "Start"}
-          </p>
+        <div className="time-value" role="timer" aria-label="Time remaining" aria-live="off">
+          <span aria-hidden="true">{formatTime(seconds)}</span>
+          <span className="sr-only">{describeTime(seconds)}</span>
         </div>
+        <button
+          type="button"
+          className="timer-action"
+          aria-describedby="timer-keyboard-help"
+          onClick={toggle}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              reset(breakTimes[mode]);
+            }
+          }}
+        >
+          {actions[status]}
+        </button>
       </div>
-    </div>
+      <span id="timer-keyboard-help" className="sr-only">Press Escape while focused to reset the timer.</span>
+      <div className="sr-only" role="status" aria-atomic="true">{announcement}</div>
+    </section>
   );
 }

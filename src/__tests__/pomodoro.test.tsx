@@ -1,0 +1,296 @@
+import { StrictMode } from "react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+
+// jsdom does not implement the native dialog top layer. These methods let the
+// component's application-level lifecycle be tested; keyboard containment
+// and native Escape behavior still need verification in an actual browser.
+beforeEach(() => {
+  vi.useFakeTimers();
+  if (!HTMLDialogElement.prototype.showModal) {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.setAttribute("open", ""); },
+    });
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true,
+      value(this: HTMLDialogElement) { this.removeAttribute("open"); },
+    });
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function renderApp() {
+  return render(<StrictMode><MemoryRouter><App /></MemoryRouter></StrictMode>);
+}
+
+function advance(ms: number) {
+  act(() => { vi.advanceTimersByTime(ms); });
+}
+
+function openSettings() {
+  const opener = screen.getByRole("button", { name: "Open settings" });
+  opener.focus();
+  fireEvent.click(opener);
+  return screen.getByRole("dialog", { name: "Settings" });
+}
+
+describe("timer and accessibility", () => {
+  it("exposes the selected mode, native button and readable timer", () => {
+    renderApp();
+    expect(screen.getByRole("heading", { name: "pomodoro", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "pomodoro" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "short break" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("timer")).toHaveTextContent("25 minutes");
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-live", "off");
+    expect(screen.getByRole("button", { name: "Start" })).toHaveAttribute("type", "button");
+  });
+
+  it("keeps focus on the timer button as its accessible action changes", () => {
+    renderApp();
+    const button = screen.getByRole("button", { name: "Start" });
+    button.focus();
+    expect(button).toHaveAccessibleDescription("Press Escape while focused to reset the timer.");
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Pause" })).toHaveFocus();
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Resume" })).toHaveFocus();
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Start" })).toHaveFocus();
+  });
+
+  it("starts, pauses, resumes, and announces transitions without announcing every tick", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("timer running");
+    const runningMessage = status.textContent;
+    advance(2_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("24:58");
+    expect(status.textContent).toBe(runningMessage);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(status).toHaveTextContent("paused. 24 minutes and 58 seconds");
+    advance(5_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("24:58");
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    advance(1_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("24:57");
+  });
+
+  it("catches up to the deadline after a throttled background tab", () => {
+    const { container } = renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const initial = Date.now();
+    act(() => {
+      vi.setSystemTime(initial + 30_000);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByRole("timer")).toHaveTextContent("24:30");
+    expect(Number(container.querySelector(".progress")?.getAttribute("stroke-dashoffset"))).toBeCloseTo(2);
+  });
+
+  it("resets when switching modes, including after a pause and when selecting the same mode", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    advance(2_000);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "short break" }));
+    expect(screen.getByRole("button", { name: "short break" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    advance(1_000);
+    fireEvent.click(screen.getByRole("button", { name: "short break" }));
+    expect(screen.getByRole("timer")).toHaveTextContent("05:00");
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+  });
+
+  it("resets via Escape on the timer control and stops the old interval", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    advance(1_000);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Pause" }), { key: "Escape" });
+    advance(2_000);
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("25:00");
+  });
+
+  it("completes, announces completion and restarts at the configured time", () => {
+    renderApp();
+    const dialog = openSettings();
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "1" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    advance(60_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("00:00");
+    expect(screen.getByRole("status")).toHaveTextContent("timer complete");
+    fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+    expect(screen.getByRole("timer")).toHaveTextContent("01:00");
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+});
+
+describe("settings", () => {
+  it("has a named dialog and returns focus after closing", () => {
+    renderApp();
+    const dialog = openSettings();
+    const close = within(dialog).getByRole("button", { name: "Close settings" });
+    expect(close).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Open settings" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(close);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open settings" })).toHaveFocus();
+  });
+
+  it("exposes distinct names for steppers and constrains each duration", () => {
+    renderApp();
+    const dialog = openSettings();
+    const input = within(dialog).getByRole("spinbutton", { name: "short break" });
+    expect(input).toHaveAttribute("min", "1");
+    expect(input).toHaveAttribute("max", "60");
+    expect(input).toHaveAttribute("step", "1");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Increase short break minutes" }));
+    expect(input).toHaveValue(6);
+    fireEvent.change(input, { target: { value: "1" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Decrease short break minutes" }));
+    expect(input).toHaveValue(1);
+    fireEvent.change(input, { target: { value: "60" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Increase short break minutes" }));
+    expect(input).toHaveValue(60);
+  });
+
+  it("discards unapplied changes when canceled and keeps a running timer intact", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const dialog = openSettings();
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "10" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Cyan" }));
+    advance(1_000);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open settings" })).toHaveFocus();
+    expect(screen.getByRole("timer")).toHaveTextContent("24:59");
+    const reopened = openSettings();
+    expect(within(reopened).getByRole("spinbutton", { name: "pomodoro" })).toHaveValue(25);
+    expect(within(reopened).getByRole("radio", { name: "Red" })).toBeChecked();
+  });
+
+  it("applies duration, font, and color together and resets to pomodoro", () => {
+    const { container } = renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "long break" }));
+    const dialog = openSettings();
+    expect(within(dialog).getByRole("radiogroup", { name: "Font" })).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "30" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Roboto Slab" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Purple" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("30:00");
+    expect(screen.getByRole("button", { name: "pomodoro" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(".app-wrapper")).toHaveClass("theme-purple", "font-s");
+    expect(screen.getByRole("button", { name: "Open settings" })).toHaveFocus();
+  });
+
+  it("applies all three custom durations and uses them when switching modes", () => {
+    renderApp();
+    const dialog = openSettings();
+    const choices = within(dialog);
+    fireEvent.change(choices.getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "1" } });
+    fireEvent.change(choices.getByRole("spinbutton", { name: "short break" }), { target: { value: "7" } });
+    fireEvent.change(choices.getByRole("spinbutton", { name: "long break" }), { target: { value: "60" } });
+    fireEvent.click(choices.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("timer")).toHaveTextContent("01:00");
+
+    const modeGroup = within(screen.getByRole("group", { name: "Timer mode" }));
+    for (const [mode, time] of [["short break", "07:00"], ["long break", "60:00"], ["pomodoro", "01:00"]]) {
+      fireEvent.click(modeGroup.getByRole("button", { name: mode }));
+      expect(modeGroup.getAllByRole("button", { pressed: true })).toHaveLength(1);
+      expect(modeGroup.getByRole("button", { name: mode })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("timer")).toHaveTextContent(time);
+    }
+    const reopened = within(openSettings());
+    expect(reopened.getByRole("spinbutton", { name: "pomodoro" })).toHaveValue(1);
+    expect(reopened.getByRole("spinbutton", { name: "short break" })).toHaveValue(7);
+    expect(reopened.getByRole("spinbutton", { name: "long break" })).toHaveValue(60);
+  });
+
+  it("keeps font and color choices independent and reloads the applied settings", () => {
+    const { container } = renderApp();
+    const dialog = within(openSettings());
+    const fontGroup = within(dialog.getByRole("radiogroup", { name: "Font" }));
+    const colorGroup = within(dialog.getByRole("radiogroup", { name: "Color" }));
+    expect(fontGroup.getByRole("radio", { name: "Kumbh Sans" })).toBeChecked();
+    expect(colorGroup.getByRole("radio", { name: "Red" })).toBeChecked();
+    fireEvent.click(fontGroup.getByRole("radio", { name: "Space Mono" }));
+    fireEvent.click(colorGroup.getByRole("radio", { name: "Cyan" }));
+    expect(fontGroup.getAllByRole("radio", { checked: true })).toHaveLength(1);
+    expect(colorGroup.getAllByRole("radio", { checked: true })).toHaveLength(1);
+    expect(fontGroup.getByRole("radio", { name: "Space Mono" })).toBeChecked();
+    fireEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    expect(container.querySelector(".app-wrapper")).toHaveClass("theme-cyan", "font-m");
+    const reopened = within(openSettings());
+    expect(reopened.getByRole("radio", { name: "Cyan" })).toBeChecked();
+    expect(reopened.getByRole("radio", { name: "Space Mono" })).toBeChecked();
+    fireEvent.click(reopened.getByRole("radio", { name: "Purple" }));
+    fireEvent.click(reopened.getByRole("radio", { name: "Roboto Slab" }));
+    fireEvent.click(reopened.getByRole("button", { name: "Close settings" }));
+    expect(container.querySelector(".app-wrapper")).toHaveClass("theme-cyan", "font-m");
+    const again = within(openSettings());
+    expect(again.getByRole("radio", { name: "Cyan" })).toBeChecked();
+    expect(again.getByRole("radio", { name: "Space Mono" })).toBeChecked();
+  });
+
+  it("clears an associated validation error when a duration is corrected and permits applying", () => {
+    renderApp();
+    const dialog = within(openSettings());
+    const input = dialog.getByRole("spinbutton", { name: "long break" });
+    fireEvent.change(input, { target: { value: "61" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("Enter a whole number from 1 to 60.");
+    expect(dialog.getByText("Enter a whole number from 1 to 60.")).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "60" } });
+    expect(input).toBeValid();
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(dialog.queryByText("Enter a whole number from 1 to 60.")).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "long break" }));
+    expect(screen.getByRole("timer")).toHaveTextContent("60:00");
+  });
+
+  it("applying new settings cancels the running timer rather than leaving a stale completion", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "short break" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    advance(30_000);
+    const dialog = within(openSettings());
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "40" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Apply" }));
+    advance(5 * 60_000);
+    expect(screen.getByRole("timer")).toHaveTextContent("40:00");
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("pomodoro ready");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["", "0", "61", "1.5"])("rejects an invalid duration (%s)", (value) => {
+    renderApp();
+    const dialog = openSettings();
+    const input = within(dialog).getByRole("spinbutton", { name: "pomodoro" });
+    fireEvent.change(input, { target: { value } });
+    expect(input).toBeInvalid();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(within(dialog).getByText("Enter a whole number from 1 to 60.")).toBeInTheDocument();
+  });
+});

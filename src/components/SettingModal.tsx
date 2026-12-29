@@ -1,259 +1,156 @@
-import { useContext, useState, useEffect, useRef } from "react";
-import { ThemeContext } from "../ThemeProvider";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { useTheme } from "../ThemeProvider";
 import type { Color, Font, BreakTimes, Mode } from "../types/types";
-import { setStart, stop } from "../utils/script";
-import ArrowUp from "../components/ArrowUP.svg";
-import ArrowDown from "../components/ArrowDown.svg";
-const baseUrl = import.meta.env.BASE_URL;
+import { modeLabels } from "../types/types";
+import ArrowUp from "../assets/icon-arrow-up.svg";
+import ArrowDown from "../assets/icon-arrow-down.svg";
+import Close from "../assets/icon-close.svg";
+import Check from "../assets/check.svg";
 
-const SettingsModal = () => {
-  const context = useContext(ThemeContext);
-  let [tbreak, tsetBreak] = useState<BreakTimes>({
-    pomodoro: context?.breakTimes?.pomodoro || 25,
-    short: context?.breakTimes?.short || 5,
-    long: context?.breakTimes?.long || 15,
+const modes: Mode[] = ["pomodoro", "short", "long"];
+const fonts: { value: Font; label: string }[] = [
+  { value: "font-p", label: "Kumbh Sans" },
+  { value: "font-s", label: "Roboto Slab" },
+  { value: "font-m", label: "Space Mono" },
+];
+const colors: Color[] = ["Red", "Cyan", "Purple"];
+
+const SettingsModal = ({ openerRef }: { openerRef: RefObject<HTMLButtonElement | null> }) => {
+  const { breakTimes, color, font, setShowSetting, applySettings } = useTheme();
+  // Drafts are initialized every time the dialog opens, so Close and Escape
+  // discard unapplied edits without changing the active timer or theme.
+  const [times, setTimes] = useState<Record<Mode, string>>({
+    pomodoro: String(breakTimes.pomodoro),
+    short: String(breakTimes.short),
+    long: String(breakTimes.long),
   });
-  const show = context?.showSetting || false;
-  const setMode = context?.setMode || (() => {});
-  const setShowSetting = context?.setShowSetting || (() => {});
-  const setColor = context?.setColor || (() => {});
-  const setFont = context?.setFont || (() => {});
-  const setBreakTimes = context?.setBreakTimes || (() => {});
+  const [invalidTimes, setInvalidTimes] = useState<Partial<Record<Mode, boolean>>>({});
+  const [draftFont, setDraftFont] = useState(font);
+  const [draftColor, setDraftColor] = useState(color);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  const [tfont, tsetFont] = useState<Font>(context?.font || "font-p");
-  const [tcolor, tsetColor] = useState<Color>(context?.color || "Red");
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const opener = openerRef.current;
+    dialog.showModal();
+    closeRef.current?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [openerRef]);
 
-  const ref = useRef<HTMLButtonElement>(null);
-  // Re-run if color changes
-  function stepUp(which: Mode) {
-    if (tbreak[which] >= 60) {
-      return;
-    }
-    tsetBreak({
-      ...tbreak,
-      [which]: tbreak[which] + 1,
+  function step(mode: Mode, change: number) {
+    setInvalidTimes((previous) => ({ ...previous, [mode]: false }));
+    setTimes((previous) => {
+      const parsed = Number(previous[mode]);
+      const current = previous[mode] !== "" && Number.isFinite(parsed)
+        ? Math.round(parsed)
+        : breakTimes[mode];
+      return { ...previous, [mode]: String(Math.min(60, Math.max(1, current + change))) };
     });
   }
-  function stepDown(which: Mode) {
-    if (tbreak[which] <= 1) {
-      return;
-    }
-    tsetBreak({ ...tbreak, [which]: tbreak[which] - 1 });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values: BreakTimes = {
+      pomodoro: Number(times.pomodoro),
+      short: Number(times.short),
+      long: Number(times.long),
+    };
+    if (!modes.every((mode) => Number.isInteger(values[mode]) && values[mode] >= 1 && values[mode] <= 60)) return;
+    applySettings(draftColor, draftFont, values);
   }
-  useEffect(() => {
-    ref.current?.focus();
-  }, [show]);
+
   return (
-    <div className={`settings-modal ${show ? "show" : ""}`}>
-      <header>
-        <h2>Settings</h2>
-        <button
-          type="button"
-          className="close"
-          aria-label="Close"
-          onClick={() => setShowSetting(false)}
-        >
-          <img src={`${baseUrl}/assets/close.svg`} alt="close" />
-        </button>
-      </header>
-
-      <div className="settings-content">
-        {/* Time Settings */}
-        <section className="section1">
-          <h3>Time (Minutes)</h3>
-          <div className="time-inputs">
-            <div className="input-group">
-              <label htmlFor="pomodoro">pomodoro</label>
-              <input
-                id="pomodoro"
-                type="number"
-                value={tbreak.pomodoro}
-                min={1}
-                onChange={(e) => {
-                  const val = +e.target.value;
-                  // Only update state if the value is 1 or higher
-                  if (val >= 1 && val <= 60) {
-                    tsetBreak({ ...tbreak, pomodoro: val });
-                  }
-                }}
-              />{" "}
-              <div className="arrow-container">
-                <button
-                  ref={ref}
-                  type="button"
-                  className="arrow up"
-                  onClick={(_) => {
-                    stepUp("pomodoro");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowUp} alt="up" />
-                </button>
-                <button
-                  type="button"
-                  className="arrow down"
-                  onClick={(_) => {
-                    stepDown("pomodoro");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowDown} alt="down" />
-                </button>
-              </div>
+    <dialog
+      ref={dialogRef}
+      className="settings-modal"
+      aria-labelledby="settings-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        setShowSetting(false);
+      }}
+    >
+      <form className="settings-content" onSubmit={submit}>
+        <header className="settings-header">
+          <h2 id="settings-title">Settings</h2>
+          <button ref={closeRef} type="button" className="close"
+            aria-label="Close settings" onClick={() => setShowSetting(false)}>
+            <img src={Close} alt="" />
+          </button>
+        </header>
+        <div className="settings-body">
+          <section className="section1" aria-labelledby="time-settings-title">
+            <h3 id="time-settings-title">Time (Minutes)</h3>
+            <p id="time-range" className="sr-only">Enter a whole number from 1 to 60 minutes.</p>
+            <div className="time-inputs">
+              {modes.map((mode) => (
+                <div className="input-group" key={mode}>
+                  <label htmlFor={`minutes-${mode}`}>{modeLabels[mode]}</label>
+                  <div className="number-field">
+                    <input id={`minutes-${mode}`} type="number"
+                      min={1} max={60} step={1} required
+                      aria-invalid={invalidTimes[mode] || undefined}
+                      aria-describedby={invalidTimes[mode] ? `minutes-error-${mode}` : "time-range"}
+                      value={times[mode]}
+                      onInvalid={() => setInvalidTimes((previous) => ({ ...previous, [mode]: true }))}
+                      onChange={(event) => {
+                        const { value, validity } = event.currentTarget;
+                        setTimes((previous) => ({ ...previous, [mode]: value }));
+                        if (validity.valid) {
+                          setInvalidTimes((previous) => ({ ...previous, [mode]: false }));
+                        }
+                      }} />
+                    <div className="arrow-container">
+                      <button type="button" aria-label={`Increase ${modeLabels[mode]} minutes`} onClick={() => step(mode, 1)}>
+                        <img src={ArrowUp} alt="" />
+                      </button>
+                      <button type="button" aria-label={`Decrease ${modeLabels[mode]} minutes`} onClick={() => step(mode, -1)}>
+                        <img src={ArrowDown} alt="" />
+                      </button>
+                    </div>
+                  </div>
+                  {invalidTimes[mode] && (
+                    <span className="field-error" id={`minutes-error-${mode}`}>
+                      Enter a whole number from 1 to 60.
+                    </span>
+                  )}
+                </div>
+              ))}
             </div>
-
-            <div className="input-group">
-              <label htmlFor="short">short break</label>
-              <input
-                id="short"
-                type="number"
-                value={tbreak.short}
-                min={1}
-                onChange={(e) => {
-                  const val = +e.target.value;
-                  // Only update state if the value is 1 or higher
-                  if (val >= 1 && val <= 60) {
-                    tsetBreak({ ...tbreak, short: val });
-                  }
-                }}
-              />
-              <div className="arrow-container">
-                <button
-                  type="button"
-                  className="arrow up"
-                  onClick={(_) => {
-                    stepUp("short");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowUp} alt="up" />
-                </button>
-                <button
-                  type="button"
-                  className="arrow down"
-                  onClick={(_) => {
-                    stepDown("short");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowDown} alt="down" />
-                </button>
-              </div>
+          </section>
+          <section className="selection-row" aria-labelledby="font-title">
+            <h3 id="font-title">Font</h3>
+            <div className="font-group" role="radiogroup" aria-labelledby="font-title">
+              {fonts.map(({ value, label }) => (
+                <label key={value} className={`font-option ${value}`}>
+                  <input type="radio" name="font" value={value} className="sr-only-choice"
+                    aria-label={label} checked={draftFont === value}
+                    onChange={() => setDraftFont(value)} />
+                  <span aria-hidden="true">Aa</span>
+                </label>
+              ))}
             </div>
-            <div className="input-group">
-              <label htmlFor="long">long break</label>
-              <input
-                id="long"
-                type="number"
-                value={tbreak.long}
-                min={1}
-                onChange={(e) => {
-                  const val = +e.target.value;
-                  // Only update state if the value is 1 or higher
-                  if (val >= 1 && val <= 60) {
-                    tsetBreak({ ...tbreak, long: val });
-                  }
-                }}
-              />
-              <div className="arrow-container">
-                <button
-                  type="button"
-                  className="arrow up"
-                  onClick={(_) => {
-                    stepUp("long");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowUp} alt="up" />
-                </button>
-                <button
-                  type="button"
-                  className="arrow down"
-                  onClick={(_) => {
-                    stepDown("long");
-                  }}
-                >
-                  <img className="svg-icon" src={ArrowDown} alt="down" />
-                </button>
-              </div>
+          </section>
+          <section className="selection-row" aria-labelledby="color-title">
+            <h3 id="color-title">Color</h3>
+            <div className="color-group" role="radiogroup" aria-labelledby="color-title">
+              {colors.map((value) => (
+                <label key={value} className={`color-option ${value.toLowerCase()}`}>
+                  <input type="radio" name="color" value={value} className="sr-only-choice"
+                    aria-label={value} checked={draftColor === value} onChange={() => setDraftColor(value)} />
+                  <span aria-hidden="true"><img src={Check} alt="" /></span>
+                </label>
+              ))}
             </div>
-          </div>
-        </section>
-
-        {/* Font Settings */}
-        <section className="selection-row">
-          <h3>Font</h3>
-          <div className="font-group">
-            <button
-              aria-label="font primary"
-              type="button"
-              className={`font-p ${tfont === "font-p" ? "active" : ""}`}
-              onClick={(_) => tsetFont("font-p")}
-            >
-              Aa
-            </button>
-            <button
-              aria-label="font secondary"
-              type="button"
-              className={`font-s ${tfont === "font-s" ? "active" : ""}`}
-              onClick={(_) => tsetFont("font-s")}
-            >
-              Aa
-            </button>
-            <button
-              aria-label="font mono"
-              type="button"
-              className={`font-m ${tfont === "font-m" ? "active" : ""}`}
-              onClick={(_) => tsetFont("font-m")}
-            >
-              Aa
-            </button>
-          </div>
-        </section>
-
-        {/* Color Settings */}
-        <section className="selection-row">
-          <h3>Color</h3>
-          <div className="color-group">
-            <img
-              src={`${baseUrl}/assets/check.svg`}
-              alt=""
-              className={tcolor}
-            />
-
-            <button
-              aria-label="red"
-              type="button"
-              className="red"
-              onClick={(_) => tsetColor("Red")}
-            ></button>
-            <button
-              aria-label="cyan"
-              type="button"
-              className="cyan"
-              onClick={(_) => tsetColor("Cyan")}
-            ></button>
-            <button
-              aria-label="purple"
-              type="button"
-              className="purple"
-              onClick={(_) => tsetColor("Purple")}
-            ></button>
-          </div>
-        </section>
-      </div>
-
-      <button
-        type="button"
-        className="btn-apply"
-        onClick={() => {
-          setColor(tcolor);
-          setFont(tfont);
-          setBreakTimes(tbreak);
-          setMode("pomodoro");
-          stop();
-          setStart(tbreak.pomodoro);
-          setShowSetting(false);
-        }}
-      >
-        Apply
-      </button>
-    </div>
+          </section>
+        </div>
+        <button type="submit" className="btn-apply">Apply</button>
+      </form>
+    </dialog>
   );
 };
 
