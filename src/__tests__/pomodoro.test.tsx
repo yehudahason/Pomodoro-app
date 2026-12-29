@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -135,6 +138,58 @@ describe("timer and accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restart" }));
     expect(screen.getByRole("timer")).toHaveTextContent("01:00");
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+});
+
+describe("public asset links", () => {
+  it("resolves the favicon and CSS icon masks to public files", () => {
+    const html = readFileSync("index.html", "utf8");
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const favicon = page.querySelector('link[rel="icon"]')?.getAttribute("href");
+    const css = readFileSync("src/style.css", "utf8");
+    const masks = Array.from(css.matchAll(/url\(["']?(\/assets\/[^"')]+)["']?\)/g), match => match[1]);
+
+    expect(favicon).toBe("/assets/favicon-32x32.png");
+    expect(masks).toEqual(expect.arrayContaining([
+      "/assets/icon-settings.svg",
+      "/assets/icon-close.svg",
+      "/assets/icon-arrow-up.svg",
+      "/assets/icon-arrow-down.svg",
+    ]));
+    for (const path of [favicon!, ...masks]) {
+      expect(existsSync(resolve("public", path.slice(1)))).toBe(true);
+    }
+  });
+
+  it("resolves the README preview to a public asset", () => {
+    const readme = readFileSync("README.md", "utf8");
+    const preview = readme.match(/!\[[^\]]*\]\((\.\/public\/assets\/[^)]+)\)/)?.[1];
+
+    expect(preview).toBe("./public/assets/preview.png");
+    expect(existsSync(resolve(preview!))).toBe(true);
+  });
+
+  it("resolves every rendered icon to an existing public file using the deployment base", () => {
+    const { container } = renderApp();
+    openSettings();
+    const expected = new Set([
+      "icon-settings.svg",
+      "icon-close.svg",
+      "icon-arrow-up.svg",
+      "icon-arrow-down.svg",
+      "check.svg",
+    ]);
+    const prefix = `${import.meta.env.BASE_URL}assets/`;
+    const images = Array.from(container.querySelectorAll("img"));
+
+    expect(images).toHaveLength(11);
+    expect(new Set(images.map((img) => img.getAttribute("src")?.slice(prefix.length)))).toEqual(expected);
+    for (const image of images) {
+      const src = image.getAttribute("src") ?? "";
+      expect(src.startsWith(prefix)).toBe(true);
+      expect(existsSync(resolve("public/assets", src.slice(prefix.length)))).toBe(true);
+      expect(image).toHaveAttribute("alt", "");
+    }
   });
 });
 

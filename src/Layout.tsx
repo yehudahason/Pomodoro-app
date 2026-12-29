@@ -5,7 +5,7 @@ import { modeLabels } from "./types/types";
 import type { Mode } from "./types/types";
 import Footer from "./components/Footer";
 import SettingsModal from "./components/SettingModal";
-import settingsIcon from "./assets/icon-settings.svg";
+import { assetUrl } from "./utils/assetUrl";
 
 const modes: Mode[] = ["pomodoro", "short", "long"];
 
@@ -46,7 +46,7 @@ const Layout = () => {
           className="setting-btn"
           onClick={() => setShowSetting(true)}
         >
-          <img src={settingsIcon} alt="" />
+          <img src={assetUrl("icon-settings.svg")} alt="" />
         </button>
         <Footer />
       </footer>

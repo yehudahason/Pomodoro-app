@@ -3,10 +3,7 @@ import type { FormEvent, RefObject } from "react";
 import { useTheme } from "../ThemeProvider";
 import type { Color, Font, BreakTimes, Mode } from "../types/types";
 import { modeLabels } from "../types/types";
-import ArrowUp from "../assets/icon-arrow-up.svg";
-import ArrowDown from "../assets/icon-arrow-down.svg";
-import Close from "../assets/icon-close.svg";
-import Check from "../assets/check.svg";
+import { assetUrl } from "../utils/assetUrl";
 
 const modes: Mode[] = ["pomodoro", "short", "long"];
 const fonts: { value: Font; label: string }[] = [
@@ -79,7 +76,7 @@ const SettingsModal = ({ openerRef }: { openerRef: RefObject<HTMLButtonElement |
           <h2 id="settings-title">Settings</h2>
           <button ref={closeRef} type="button" className="close"
             aria-label="Close settings" onClick={() => setShowSetting(false)}>
-            <img src={Close} alt="" />
+            <img src={assetUrl("icon-close.svg")} alt="" />
           </button>
         </header>
         <div className="settings-body">
@@ -106,10 +103,10 @@ const SettingsModal = ({ openerRef }: { openerRef: RefObject<HTMLButtonElement |
                       }} />
                     <div className="arrow-container">
                       <button type="button" aria-label={`Increase ${modeLabels[mode]} minutes`} onClick={() => step(mode, 1)}>
-                        <img src={ArrowUp} alt="" />
+                        <img src={assetUrl("icon-arrow-up.svg")} alt="" />
                       </button>
                       <button type="button" aria-label={`Decrease ${modeLabels[mode]} minutes`} onClick={() => step(mode, -1)}>
-                        <img src={ArrowDown} alt="" />
+                        <img src={assetUrl("icon-arrow-down.svg")} alt="" />
                       </button>
                     </div>
                   </div>
@@ -142,7 +139,7 @@ const SettingsModal = ({ openerRef }: { openerRef: RefObject<HTMLButtonElement |
                 <label key={value} className={`color-option ${value.toLowerCase()}`}>
                   <input type="radio" name="color" value={value} className="sr-only-choice"
                     aria-label={value} checked={draftColor === value} onChange={() => setDraftColor(value)} />
-                  <span aria-hidden="true"><img src={Check} alt="" /></span>
+                  <span aria-hidden="true"><img src={assetUrl("check.svg")} alt="" /></span>
                 </label>
               ))}
             </div>

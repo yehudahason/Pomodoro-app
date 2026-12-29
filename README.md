@@ -1,6 +1,6 @@
 # Pomodoro App
 
-![Pomodoro app preview showing the timer and session controls](./preview.png)
+![Pomodoro app preview showing the timer and session controls](./public/assets/preview.png)
 
 A responsive, accessible Pomodoro timer built with React and TypeScript. Switch between focus sessions and breaks, customize their durations, and personalize the interface with different fonts and accent colors.
 
@@ -98,14 +98,14 @@ The production build is generated in `dist/`.
 
 ## Testing
 
-The project includes 43 automated tests across three test files:
+The project includes 46 automated tests across three test files:
 
 | Test suite | Coverage | Tests |
 | --- | --- | ---: |
-| `pomodoro.test.tsx` | Timer controls, settings, validation, accessible semantics, and focus behavior | 19 |
+| `pomodoro.test.tsx` | Timer controls, settings, validation, accessible semantics, focus behavior, and public asset links | 22 |
 | `countdown.test.tsx` | Timer accuracy, deadlines, pause/resume, cleanup, and time formatting | 15 |
 | `contrast.test.ts` | Contrast regression checks for design tokens | 9 |
-| **Total** | | **43** |
+| **Total** | | **46** |
 
 Run all tests:
 
@@ -128,8 +128,10 @@ npm run test:ui
 ## Project structure
 
 ```text
+public/
+├── assets/                  # Icons, images, and project preview
+└── 404.html                 # GitHub Pages SPA fallback
 src/
-├── assets/                  # Icons and visual assets
 ├── components/
 │   ├── Timer.tsx            # Countdown display and controls
 │   ├── SettingModal.tsx     # Accessible settings dialog
@@ -137,6 +139,7 @@ src/
 ├── pages/                   # Home and fallback routes
 ├── types/                   # Shared TypeScript types
 ├── utils/
+│   ├── assetUrl.ts          # Deployment-aware public asset paths
 │   └── script.ts            # Countdown hook and time formatting
 ├── __tests__/               # Automated regression tests
 ├── ThemeProvider.tsx        # Shared app state

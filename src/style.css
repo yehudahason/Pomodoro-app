@@ -471,11 +471,11 @@ input[type="number"]::-webkit-outer-spin-button {
   .setting-btn::after, .close::after, .arrow-container button::after {
     content: ""; display: block; width: 28px; height: 28px;
     background: ButtonText; forced-color-adjust: none;
-    mask: url("./assets/icon-settings.svg") center / contain no-repeat;
+    mask: url("/assets/icon-settings.svg") center / contain no-repeat;
   }
-  .close::after { width: 14px; height: 14px; mask-image: url("./assets/icon-close.svg"); }
-  .arrow-container button::after { width: 12px; height: 8px; mask-image: url("./assets/icon-arrow-up.svg"); }
-  .arrow-container button:last-child::after { mask-image: url("./assets/icon-arrow-down.svg"); }
+  .close::after { width: 14px; height: 14px; mask-image: url("/assets/icon-close.svg"); }
+  .arrow-container button::after { width: 12px; height: 8px; mask-image: url("/assets/icon-arrow-up.svg"); }
+  .arrow-container button:last-child::after { mask-image: url("/assets/icon-arrow-down.svg"); }
   :focus-visible, .settings-modal :focus-visible, .settings-modal .sr-only-choice:focus-visible + span {
     outline: 2px solid Highlight;
   }
