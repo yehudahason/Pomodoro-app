@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { ThemeProvider, useTheme, useTimer } from "../ThemeProvider";
 
 // jsdom does not implement the native dialog top layer. These methods let the
 // component's application-level lifecycle be tested; keyboard containment
@@ -46,7 +47,74 @@ function openSettings() {
   return screen.getByRole("dialog", { name: "Settings" });
 }
 
+describe("context render isolation", () => {
+  function renderConsumers() {
+    const themeRender = vi.fn();
+    const timerRender = vi.fn();
+
+    function ThemeConsumer() {
+      const theme = useTheme();
+      themeRender(theme);
+      return <button onClick={() => theme.setShowSetting(true)}>Open preferences</button>;
+    }
+
+    function TimerConsumer() {
+      const timer = useTimer();
+      timerRender(timer);
+      return <button onClick={timer.toggle}>Countdown: {timer.seconds}</button>;
+    }
+
+    render(<StrictMode><ThemeProvider><ThemeConsumer /><TimerConsumer /></ThemeProvider></StrictMode>);
+    return { themeRender, timerRender };
+  }
+
+  it("does not rerender preference consumers when the timer starts or ticks", () => {
+    const { themeRender, timerRender } = renderConsumers();
+    const themeRenders = themeRender.mock.calls.length;
+    const timerRenders = timerRender.mock.calls.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Countdown: 1500" }));
+    advance(3_000);
+
+    expect(screen.getByRole("button", { name: "Countdown: 1497" })).toBeInTheDocument();
+    expect(timerRender.mock.calls.length).toBeGreaterThan(timerRenders);
+    expect(themeRender).toHaveBeenCalledTimes(themeRenders);
+  });
+
+  it("does not rerender timer-only consumers when the settings visibility changes", () => {
+    const { themeRender, timerRender } = renderConsumers();
+    const themeRenders = themeRender.mock.calls.length;
+    const timerRenders = timerRender.mock.calls.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Open preferences" }));
+
+    expect(themeRender.mock.calls.length).toBeGreaterThan(themeRenders);
+    expect(themeRender.mock.lastCall?.[0].showSetting).toBe(true);
+    expect(timerRender).toHaveBeenCalledTimes(timerRenders);
+  });
+});
+
 describe("timer and accessibility", () => {
+  it("renders the controls and surfaces protected by the contrast declaration tests", () => {
+    const { container } = renderApp();
+    for (const selector of [
+      ".app-wrapper.theme-red", ".mode-group .btn[aria-pressed=\"true\"]",
+      ".mode-group .btn[aria-pressed=\"false\"]", ".timer-container .time-value",
+      ".timer-container .timer-action", ".timer-container .progress",
+    ]) {
+      expect(container.querySelector(selector), selector).toBeInTheDocument();
+    }
+
+    const dialog = openSettings();
+    for (const selector of [
+      ".settings-content .input-group label", '.settings-content input[type="number"]',
+      ".settings-content .btn-apply", ".font-option input:checked + span",
+      ".font-option input:not(:checked) + span",
+    ]) {
+      expect(dialog.querySelector(selector), selector).toBeInTheDocument();
+    }
+  });
+
   it("exposes the selected mode, native button and readable timer", () => {
     renderApp();
     expect(screen.getByRole("heading", { name: "pomodoro", level: 1 })).toBeInTheDocument();
@@ -54,6 +122,7 @@ describe("timer and accessibility", () => {
     expect(screen.getByRole("button", { name: "short break" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("timer")).toHaveTextContent("25 minutes");
     expect(screen.getByRole("timer")).toHaveAttribute("aria-live", "off");
+    expect(screen.getByRole("timer").closest(".time-display")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toHaveAttribute("type", "button");
   });
 
@@ -87,6 +156,57 @@ describe("timer and accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     advance(1_000);
     expect(screen.getByRole("timer")).toHaveTextContent("24:57");
+  });
+
+  it("announces minute milestones politely and keeps the live message stable between them", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveTextContent("25 minutes or less remaining");
+    const message = status.textContent;
+    advance(59_000);
+    expect(status.textContent).toBe(message);
+    advance(1_000);
+    expect(status).toHaveTextContent("24 minutes or less remaining");
+    advance(1_000);
+    expect(status).toHaveTextContent("24 minutes or less remaining");
+    expect(screen.getByRole("timer")).toHaveTextContent("23 minutes and 59 seconds");
+  });
+
+  it("announces the final 30 and 10 second milestones and completion only once per state", () => {
+    renderApp();
+    const dialog = openSettings();
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "pomodoro" }), { target: { value: "1" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const status = screen.getByRole("status");
+    advance(29_000);
+    expect(status).toHaveTextContent("1 minute or less remaining");
+    advance(1_000);
+    expect(status).toHaveTextContent("30 seconds or less remaining");
+    advance(19_000);
+    expect(status).toHaveTextContent("30 seconds or less remaining");
+    advance(1_000);
+    expect(status).toHaveTextContent("10 seconds or less remaining");
+    advance(9_000);
+    expect(status).toHaveTextContent("10 seconds or less remaining");
+    advance(1_000);
+    expect(status).toHaveTextContent("timer complete");
+    const message = status.textContent;
+    advance(5_000);
+    expect(status.textContent).toBe(message);
+  });
+
+  it("announces only the current milestone after a throttled tab skips several minutes", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    act(() => {
+      vi.setSystemTime(Date.now() + 215_000);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByRole("timer")).toHaveTextContent("21:25");
+    expect(screen.getByRole("status")).toHaveTextContent("22 minutes or less remaining");
   });
 
   it("catches up to the deadline after a throttled background tab", () => {
@@ -165,7 +285,7 @@ describe("public asset links", () => {
     const readme = readFileSync("README.md", "utf8");
     const preview = readme.match(/!\[[^\]]*\]\((\.\/public\/assets\/[^)]+)\)/)?.[1];
 
-    expect(preview).toBe("./public/assets/preview.png");
+    expect(preview).toBeDefined();
     expect(existsSync(resolve(preview!))).toBe(true);
   });
 

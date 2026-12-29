@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type TimerStatus = "ready" | "running" | "paused" | "complete";
 
@@ -50,11 +50,11 @@ export function useCountdown(initialMinutes: number) {
     };
   }, [timer.deadline]);
 
-  function reset(minutes: number) {
+  const reset = useCallback((minutes: number) => {
     setTimer(initialTimer(minutes));
-  }
+  }, []);
 
-  function toggle() {
+  const toggle = useCallback(() => {
     const now = Date.now();
     setTimer((current) => {
       if (current.status === "running") {
@@ -66,16 +66,16 @@ export function useCountdown(initialMinutes: number) {
         current.status === "complete" ? current.durationMs : current.remainingMs;
       return { ...current, remainingMs, deadline: now + remainingMs, status: "running" };
     });
-  }
+  }, []);
 
-  return {
+  return useMemo(() => ({
     status: timer.status,
     seconds: Math.ceil(timer.remainingMs / 1000),
     // The completed design shows a full ring and a Restart action.
     progress: timer.status === "complete" ? 100 : (timer.remainingMs / timer.durationMs) * 100,
     reset,
     toggle,
-  };
+  }), [timer, reset, toggle]);
 }
 
 export function formatTime(seconds: number) {

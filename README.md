@@ -1,6 +1,6 @@
 # Pomodoro App
 
-![Pomodoro app preview showing the timer and session controls](./public/assets/preview.png)
+![Pomodoro screenshot](./public/assets/screenshot.png)
 
 A responsive, accessible Pomodoro timer built with React and TypeScript. Switch between focus sessions and breaks, customize their durations, and personalize the interface with different fonts and accent colors.
 
@@ -32,19 +32,19 @@ The app uses native HTML controls and semantic landmarks to support keyboard and
 - Selected timer mode exposed with `aria-pressed`.
 - Native radio groups for font and color preferences.
 - A native modal dialog with focus containment, Escape dismissal, and focus restoration.
-- Screen reader announcements for timer state changes without announcing every countdown tick.
+- Polite screen reader announcements for timer state changes, remaining-minute milestones, and the final 30 and 10 seconds without announcing every countdown tick. The exact remaining time is always available in the timer element.
 - Associated duration labels, input constraints, and validation messages.
-- High contrast mode styles and automated checks for key text color combinations.
+- High contrast mode styles and automated checks that resolve key component color declarations and verify their contrast ratios.
 
 ### Keyboard controls
 
-| Key | Action |
-| --- | --- |
-| Tab / Shift + Tab | Navigate between interactive controls |
-| Enter / Space | Activate a focused button |
-| Arrow keys | Adjust a number input or select a radio option |
-| Escape | Close the settings dialog without applying changes |
-| Escape on the timer button | Reset the current timer |
+| Key                        | Action                                             |
+| -------------------------- | -------------------------------------------------- |
+| Tab / Shift + Tab          | Navigate between interactive controls              |
+| Enter / Space              | Activate a focused button                          |
+| Arrow keys                 | Adjust a number input or select a radio option     |
+| Escape                     | Close the settings dialog without applying changes |
+| Escape on the timer button | Reset the current timer                            |
 
 Automated tests cover accessible semantics and application-level focus behavior. Native keyboard containment, actual screen reader announcements, and rendered high contrast behavior should also be verified in a real browser.
 
@@ -62,7 +62,7 @@ Automated tests cover accessible semantics and application-level focus behavior.
 
 The countdown is managed by the `useCountdown` hook. Instead of subtracting one second on every interval callback, it calculates the remaining time from a deadline. This allows the timer to catch up when browser scheduling delays a tick or a background tab is throttled.
 
-React Context coordinates the selected timer mode, durations, fonts, colors, and settings. The settings dialog maintains draft values separately until the user selects **Apply**.
+Separate React contexts expose timer state (`useTimer`) and preferences/layout state (`useTheme`). Stable callback and context value identities prevent countdown ticks from rerendering preference-only consumers such as the layout and settings dialog. The settings dialog maintains draft values separately until the user selects **Apply**.
 
 ## Getting started
 
@@ -98,14 +98,14 @@ The production build is generated in `dist/`.
 
 ## Testing
 
-The project includes 46 automated tests across three test files:
+The project includes 52 automated tests across three test files:
 
-| Test suite | Coverage | Tests |
-| --- | --- | ---: |
-| `pomodoro.test.tsx` | Timer controls, settings, validation, accessible semantics, focus behavior, and public asset links | 22 |
-| `countdown.test.tsx` | Timer accuracy, deadlines, pause/resume, cleanup, and time formatting | 15 |
-| `contrast.test.ts` | Contrast regression checks for design tokens | 9 |
-| **Total** | | **46** |
+| Test suite           | Coverage                                                                                                                     |  Tests |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -----: |
+| `pomodoro.test.tsx`  | Timer controls, settings, validation, accessible semantics, focus behavior, context render isolation, contrast selector coverage, and public asset links |     28 |
+| `countdown.test.tsx` | Timer accuracy, deadlines, pause/resume, cleanup, and time formatting                                                        |     15 |
+| `contrast.test.ts`   | Parsed component color declarations, theme variants, hover states, and contrast ratios |      9 |
+| **Total**            |                                                                                                                              | **52** |
 
 Run all tests:
 
