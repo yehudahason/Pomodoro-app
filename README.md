@@ -164,10 +164,7 @@ The supplied premium Figma design files are intentionally excluded from version 
 
 ## Author
 
-**Yehuda Hason**
-
-- [GitHub](https://github.com/yehudahason)
-- [Frontend Mentor](https://www.frontendmentor.io/profile/yehudahason)
+Coded by [Yehuda Hason](https://github.com/yehudahason).
 
 ## AI collaboration
 
